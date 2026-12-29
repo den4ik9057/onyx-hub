@@ -88,7 +88,13 @@ local function loadUserAvatar(imageLabel, userId)
 	if not imageLabel or not userId or userId <= 0 then
 		return
 	end
-	imageLabel.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(userId) .. "&w=150&h=150"
+	local idStr = tostring(userId)
+	local headShot = "rbxthumb://type=AvatarHeadShot&id=" .. idStr .. "&w=150&h=150"
+	local bustShot = "rbxthumb://type=AvatarBust&id=" .. idStr .. "&w=150&h=150"
+	local fullShot = "rbxthumb://type=Avatar&id=" .. idStr .. "&w=150&h=150"
+
+	imageLabel.Image = headShot
+
 	task.spawn(function()
 		local ok, content = pcall(function()
 			return Players:GetUserThumbnailAsync(
@@ -99,6 +105,17 @@ local function loadUserAvatar(imageLabel, userId)
 		end)
 		if ok and type(content) == "string" and content ~= "" and imageLabel and imageLabel.Parent then
 			imageLabel.Image = content
+			return
+		end
+
+		task.wait(1.2)
+		if imageLabel and imageLabel.Parent and not imageLabel.IsLoaded then
+			imageLabel.Image = bustShot
+		end
+
+		task.wait(1.2)
+		if imageLabel and imageLabel.Parent and not imageLabel.IsLoaded then
+			imageLabel.Image = fullShot
 		end
 	end)
 end
@@ -194,6 +211,9 @@ function CaptchaModule.Run(opts)
 	local oldCap = screenGui:FindFirstChild("ONYX_CaptchaFrame")
 	if oldCap then oldCap:Destroy() end
 
+	local oldWel = screenGui:FindFirstChild("ONYX_WelcomeFrame")
+	if oldWel then oldWel:Destroy() end
+
 	local lang = detectLang()
 	local function T(k)
 		return (LocalePack[lang] and LocalePack[lang][k]) or LocalePack.en[k] or k
@@ -272,22 +292,25 @@ function CaptchaModule.Run(opts)
 		applyWinterFrameStyle(CaptchaFrame, 28)
 	end
 
-	local WelcomeFrame = Instance.new("CanvasGroup")
+	local WelcomeFrame = Instance.new("Frame")
+	WelcomeFrame.Name = "ONYX_WelcomeFrame"
 	WelcomeFrame.Size = UDim2.new(0, 340, 0, 160)
 	WelcomeFrame.Position = UDim2.new(0.5, -170, 0.5, -80)
 	WelcomeFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
-	WelcomeFrame.GroupTransparency = 1
+	WelcomeFrame.BackgroundTransparency = 1
 	WelcomeFrame.Visible = false
 	WelcomeFrame.ZIndex = 15
 	WelcomeFrame.Parent = screenGui
 	Instance.new("UICorner", WelcomeFrame).CornerRadius = UDim.new(0, 15)
 
 	local AvatarHolder = Instance.new("Frame")
-	AvatarHolder.Size = UDim2.fromOffset(64, 64)
-	AvatarHolder.Position = UDim2.new(0, 18, 0, 24)
-	AvatarHolder.BackgroundColor3 = Color3.fromRGB(24, 48, 78)
+	AvatarHolder.Name = "AvatarHolder"
+	AvatarHolder.Size = UDim2.fromOffset(68, 68)
+	AvatarHolder.Position = UDim2.new(0, 18, 0, 22)
+	AvatarHolder.BackgroundColor3 = Color3.fromRGB(32, 66, 106)
 	AvatarHolder.BorderSizePixel = 0
-	AvatarHolder.ZIndex = 16
+	AvatarHolder.ClipsDescendants = true
+	AvatarHolder.ZIndex = 18
 	AvatarHolder.Parent = WelcomeFrame
 	Instance.new("UICorner", AvatarHolder).CornerRadius = UDim.new(1, 0)
 
@@ -297,51 +320,58 @@ function CaptchaModule.Run(opts)
 	AvatarStroke.Parent = AvatarHolder
 
 	local AvatarImage = Instance.new("ImageLabel")
+	AvatarImage.Name = "AvatarImage"
 	AvatarImage.Size = UDim2.fromScale(1, 1)
-	AvatarImage.BackgroundTransparency = 1
-	AvatarImage.ZIndex = 17
+	AvatarImage.BackgroundColor3 = Color3.fromRGB(24, 48, 78)
+	AvatarImage.BackgroundTransparency = 0
+	AvatarImage.BorderSizePixel = 0
+	AvatarImage.ScaleType = Enum.ScaleType.Crop
+	AvatarImage.ZIndex = 19
 	AvatarImage.Parent = AvatarHolder
 	Instance.new("UICorner", AvatarImage).CornerRadius = UDim.new(1, 0)
 	loadUserAvatar(AvatarImage, LocalPlayer and LocalPlayer.UserId)
 
 	local WelText = Instance.new("TextLabel")
-	WelText.Size = UDim2.new(1, -104, 0, 30)
-	WelText.Position = UDim2.new(0, 94, 0, 26)
+	WelText.Size = UDim2.new(1, -108, 0, 30)
+	WelText.Position = UDim2.new(0, 96, 0, 26)
 	WelText.Text = T("welcome") .. (LocalPlayer and LocalPlayer.DisplayName or "Player")
 	WelText.TextColor3 = Color3.fromRGB(255, 255, 255)
+	WelText.TextTransparency = 1
 	WelText.TextXAlignment = Enum.TextXAlignment.Left
 	WelText.TextTruncate = Enum.TextTruncate.AtEnd
 	WelText.Font = Enum.Font.GothamBold
 	WelText.TextSize = 17
 	WelText.BackgroundTransparency = 1
-	WelText.ZIndex = 16
+	WelText.ZIndex = 18
 	WelText.Parent = WelcomeFrame
 
 	local StatusText = Instance.new("TextLabel")
-	StatusText.Size = UDim2.new(1, -104, 0, 22)
-	StatusText.Position = UDim2.new(0, 94, 0, 58)
+	StatusText.Size = UDim2.new(1, -108, 0, 22)
+	StatusText.Position = UDim2.new(0, 96, 0, 58)
 	StatusText.Text = T("initializing")
 	StatusText.TextColor3 = Color3.fromRGB(185, 210, 230)
+	StatusText.TextTransparency = 1
 	StatusText.TextXAlignment = Enum.TextXAlignment.Left
 	StatusText.Font = Enum.Font.Gotham
 	StatusText.TextSize = 13
 	StatusText.BackgroundTransparency = 1
-	StatusText.ZIndex = 16
+	StatusText.ZIndex = 18
 	StatusText.Parent = WelcomeFrame
 
 	local BarBack = Instance.new("Frame")
 	BarBack.Size = UDim2.new(1, -40, 0, 4)
 	BarBack.Position = UDim2.new(0, 20, 1, -30)
 	BarBack.BackgroundColor3 = Color3.fromRGB(45, 65, 85)
+	BarBack.BackgroundTransparency = 1
 	BarBack.BorderSizePixel = 0
-	BarBack.ZIndex = 16
+	BarBack.ZIndex = 18
 	BarBack.Parent = WelcomeFrame
 
 	local BarFill = Instance.new("Frame")
 	BarFill.Size = UDim2.new(0, 0, 1, 0)
 	BarFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	BarFill.BorderSizePixel = 0
-	BarFill.ZIndex = 17
+	BarFill.ZIndex = 19
 	BarFill.Parent = BarBack
 
 	if winter then
@@ -355,7 +385,13 @@ function CaptchaModule.Run(opts)
 		busy = true
 		if CaptchaFrame.Parent then CaptchaFrame:Destroy() end
 		WelcomeFrame.Visible = true
-		TweenService:Create(WelcomeFrame, TweenInfo.new(0.5), { GroupTransparency = 0 }):Play()
+
+		local info = TweenInfo.new(0.45)
+		TweenService:Create(WelcomeFrame, info, { BackgroundTransparency = 0 }):Play()
+		TweenService:Create(WelText, info, { TextTransparency = 0 }):Play()
+		TweenService:Create(StatusText, info, { TextTransparency = 0 }):Play()
+		TweenService:Create(BarBack, info, { BackgroundTransparency = 0 }):Play()
+
 		task.wait(0.35)
 		local t = TweenService:Create(BarFill, TweenInfo.new(1.5, Enum.EasingStyle.Quart), { Size = UDim2.new(1, 0, 1, 0) })
 		t:Play()
