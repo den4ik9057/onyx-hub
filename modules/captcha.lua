@@ -84,6 +84,25 @@ local function generateCaptcha()
 	return code, "ONYX_" .. code
 end
 
+local function loadUserAvatar(imageLabel, userId)
+	if not imageLabel or not userId or userId <= 0 then
+		return
+	end
+	imageLabel.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(userId) .. "&w=150&h=150"
+	task.spawn(function()
+		local ok, content = pcall(function()
+			return Players:GetUserThumbnailAsync(
+				userId,
+				Enum.ThumbnailType.HeadShot,
+				Enum.ThumbnailSize.Size150x150
+			)
+		end)
+		if ok and type(content) == "string" and content ~= "" and imageLabel and imageLabel.Parent then
+			imageLabel.Image = content
+		end
+	end)
+end
+
 local function applyWinterFrameStyle(frame, flakeCount)
 	frame.BackgroundColor3 = Color3.fromRGB(16, 38, 66)
 	frame.BorderSizePixel = 0
@@ -254,8 +273,8 @@ function CaptchaModule.Run(opts)
 	end
 
 	local WelcomeFrame = Instance.new("CanvasGroup")
-	WelcomeFrame.Size = UDim2.new(0, 320, 0, 160)
-	WelcomeFrame.Position = UDim2.new(0.5, -160, 0.5, -80)
+	WelcomeFrame.Size = UDim2.new(0, 340, 0, 160)
+	WelcomeFrame.Position = UDim2.new(0.5, -170, 0.5, -80)
 	WelcomeFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
 	WelcomeFrame.GroupTransparency = 1
 	WelcomeFrame.Visible = false
@@ -263,22 +282,47 @@ function CaptchaModule.Run(opts)
 	WelcomeFrame.Parent = screenGui
 	Instance.new("UICorner", WelcomeFrame).CornerRadius = UDim.new(0, 15)
 
+	local AvatarHolder = Instance.new("Frame")
+	AvatarHolder.Size = UDim2.fromOffset(64, 64)
+	AvatarHolder.Position = UDim2.new(0, 18, 0, 24)
+	AvatarHolder.BackgroundColor3 = Color3.fromRGB(24, 48, 78)
+	AvatarHolder.BorderSizePixel = 0
+	AvatarHolder.ZIndex = 16
+	AvatarHolder.Parent = WelcomeFrame
+	Instance.new("UICorner", AvatarHolder).CornerRadius = UDim.new(1, 0)
+
+	local AvatarStroke = Instance.new("UIStroke")
+	AvatarStroke.Color = Color3.fromRGB(115, 215, 255)
+	AvatarStroke.Thickness = 2
+	AvatarStroke.Parent = AvatarHolder
+
+	local AvatarImage = Instance.new("ImageLabel")
+	AvatarImage.Size = UDim2.fromScale(1, 1)
+	AvatarImage.BackgroundTransparency = 1
+	AvatarImage.ZIndex = 17
+	AvatarImage.Parent = AvatarHolder
+	Instance.new("UICorner", AvatarImage).CornerRadius = UDim.new(1, 0)
+	loadUserAvatar(AvatarImage, LocalPlayer and LocalPlayer.UserId)
+
 	local WelText = Instance.new("TextLabel")
-	WelText.Size = UDim2.new(1, -20, 0, 30)
-	WelText.Position = UDim2.new(0, 10, 0, 28)
+	WelText.Size = UDim2.new(1, -104, 0, 30)
+	WelText.Position = UDim2.new(0, 94, 0, 26)
 	WelText.Text = T("welcome") .. (LocalPlayer and LocalPlayer.DisplayName or "Player")
 	WelText.TextColor3 = Color3.fromRGB(255, 255, 255)
+	WelText.TextXAlignment = Enum.TextXAlignment.Left
+	WelText.TextTruncate = Enum.TextTruncate.AtEnd
 	WelText.Font = Enum.Font.GothamBold
-	WelText.TextSize = 18
+	WelText.TextSize = 17
 	WelText.BackgroundTransparency = 1
 	WelText.ZIndex = 16
 	WelText.Parent = WelcomeFrame
 
 	local StatusText = Instance.new("TextLabel")
-	StatusText.Size = UDim2.new(1, -20, 0, 20)
-	StatusText.Position = UDim2.new(0, 10, 0, 58)
+	StatusText.Size = UDim2.new(1, -104, 0, 22)
+	StatusText.Position = UDim2.new(0, 94, 0, 58)
 	StatusText.Text = T("initializing")
 	StatusText.TextColor3 = Color3.fromRGB(185, 210, 230)
+	StatusText.TextXAlignment = Enum.TextXAlignment.Left
 	StatusText.Font = Enum.Font.Gotham
 	StatusText.TextSize = 13
 	StatusText.BackgroundTransparency = 1
