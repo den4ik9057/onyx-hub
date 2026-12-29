@@ -1059,14 +1059,6 @@ local function MakeDraggable(frame)
 end
 MakeDraggable(MainCanvas)
 
-local DEFAULT_COLLIDE_PARTS = {
-	HumanoidRootPart = true,
-	Torso = true,
-	UpperTorso = true,
-	LowerTorso = true,
-	Head = true,
-}
-
 local function saveCharacterCollisions(char)
 	if not char then
 		return
@@ -2557,8 +2549,11 @@ end
 setWinterUI(winterDateActive())
 
 local function launchWithCaptcha()
+	local sep = string.find(CAPTCHA_URL, "?", 1, true) and "&" or "?"
+	local bustUrl = CAPTCHA_URL .. sep .. "t=" .. tostring(os.time()) .. "_" .. tostring(math.random(1000, 9999))
+
 	local okHttp, src = pcall(function()
-		return game:HttpGet(CAPTCHA_URL)
+		return game:HttpGet(bustUrl)
 	end)
 	local mod = nil
 	if okHttp and type(src) == "string" and #src > 0 then
