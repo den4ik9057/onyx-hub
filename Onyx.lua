@@ -962,6 +962,20 @@ ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = getGuiParent()
 
+local VerifyBackdrop = Instance.new("TextButton")
+VerifyBackdrop.Name = "ONYX_LoadingBackdrop"
+VerifyBackdrop.Size = UDim2.new(1.2, 0, 1.2, 0)
+VerifyBackdrop.Position = UDim2.fromScale(-0.1, -0.1)
+VerifyBackdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+VerifyBackdrop.BackgroundTransparency = 0.45
+VerifyBackdrop.BorderSizePixel = 0
+VerifyBackdrop.Text = ""
+VerifyBackdrop.AutoButtonColor = false
+VerifyBackdrop.Active = true
+VerifyBackdrop.ZIndex = 5
+VerifyBackdrop.Visible = true
+VerifyBackdrop.Parent = ScreenGui
+
 local FrostVignette = Instance.new("Frame")
 FrostVignette.Name = "ONYX_FrostVignette"
 FrostVignette.Size = UDim2.fromScale(1, 1)
@@ -987,11 +1001,15 @@ MainCanvas.Position = UDim2.new(0.5, -130, 0.5, -302)
 MainCanvas.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
 MainCanvas.GroupTransparency = 1
 MainCanvas.Visible = false
+MainCanvas.ZIndex = 10
 MainCanvas.Parent = ScreenGui
 Instance.new("UICorner", MainCanvas).CornerRadius = UDim.new(0, 12)
 
 local function ToggleUIVisibility()
 	if isKilled then
+		return
+	end
+	if not isVerifying then
 		return
 	end
 	States.UIVisible = not States.UIVisible
@@ -2548,6 +2566,28 @@ end
 
 setWinterUI(winterDateActive())
 
+local function hideExtraBackdrops()
+	for _, child in ipairs(ScreenGui:GetChildren()) do
+		if child.Name == "ONYX_VerifyBackdrop" or child.Name == "ONYX_BackdropGui" then
+			child.Visible = false
+				child.Active = false
+		end
+	end
+end
+
+local function clearAllBackdrops()
+	for _, child in ipairs(ScreenGui:GetChildren()) do
+		if child.Name == "ONYX_LoadingBackdrop" or child.Name == "ONYX_VerifyBackdrop" or child.Name == "ONYX_BackdropGui" then
+			TweenService:Create(child, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
+			task.delay(0.45, function()
+				if child and child.Parent then
+					child:Destroy()
+				end
+			end)
+		end
+	end
+end
+
 local function launchWithCaptcha()
 	local sep = string.find(CAPTCHA_URL, "?", 1, true) and "&" or "?"
 	local bustUrl = CAPTCHA_URL .. sep .. "t=" .. tostring(os.time()) .. "_" .. tostring(math.random(1000, 9999))
@@ -2571,19 +2611,33 @@ local function launchWithCaptcha()
 		mod.Run({
 			ScreenGui = ScreenGui,
 			MainCanvas = MainCanvas,
+			Backdrop = VerifyBackdrop,
 			IsWinter = function()
 				return WinterUI.Active
 			end,
 			OnDone = function()
 				isVerifying = true
-				refreshTargetLabel()
+				clearAllBackdrops()
+				task.delay(0.45, function()
+					if MainCanvas and MainCanvas.Parent then
+						MainCanvas.Visible = true
+						TweenService:Create(MainCanvas, TweenInfo.new(0.4), { GroupTransparency = 0 }):Play()
+					end
+					refreshTargetLabel()
+				end)
 			end,
 		})
+		hideExtraBackdrops()
 	else
 		isVerifying = true
-		MainCanvas.Visible = true
-		TweenService:Create(MainCanvas, TweenInfo.new(0.4), { GroupTransparency = 0 }):Play()
-		refreshTargetLabel()
+		clearAllBackdrops()
+		task.delay(0.45, function()
+			if MainCanvas and MainCanvas.Parent then
+				MainCanvas.Visible = true
+				TweenService:Create(MainCanvas, TweenInfo.new(0.4), { GroupTransparency = 0 }):Play()
+			end
+			refreshTargetLabel()
+		end)
 	end
 end
 
