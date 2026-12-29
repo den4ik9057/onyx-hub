@@ -10,6 +10,8 @@ local LocalizationService = game:GetService("LocalizationService")
 
 local LocalPlayer = Players.LocalPlayer
 
+local CAPTCHA_URL = "https://raw.githubusercontent.com/den4ik9057/onyx-hub/refs/heads/main/modules/captcha.lua"
+
 local MIN_SPEED = 10
 local MAX_SPEED = 1000000000000
 
@@ -891,7 +893,6 @@ local isKilled = false
 local isVerifying = false
 local uiTweenToken = 0
 local defaultWalkSpeed = 16
-
 local selectedTargetPlayer = nil
 
 local WINTER_ACTIVE_COLOR = Color3.fromRGB(165, 240, 255)
@@ -903,7 +904,7 @@ local WinterUI = {
 	Active = false,
 	AnimatedStrokes = {},
 	SnowLayers = {},
-	LastDateCheck = 0,
+	LastDateCheck = os.clock(),
 }
 
 local function winterDateActive()
@@ -955,37 +956,6 @@ local function playFeedbackSound(soundId, volume, pitch)
 	end)
 end
 
-local function safeClipboard(text)
-	pcall(function()
-		if setclipboard then
-			setclipboard(text)
-		end
-	end)
-end
-
-local CaptchaData = {}
-local charset = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-local rng = Random.new(os.time())
-
-for i = 1, 500 do
-	local capChars = {}
-	local keyChars = { "ONYX_" }
-	for _ = 1, 6 do
-		local cIdx = rng:NextInteger(1, #charset)
-		local kIdx = rng:NextInteger(1, #charset)
-		table.insert(capChars, string.sub(charset, cIdx, cIdx))
-		table.insert(keyChars, string.sub(charset, kIdx, kIdx))
-	end
-	local cap = table.concat(capChars)
-	CaptchaData[cap] = table.concat(keyChars) .. "_" .. i
-end
-
-local currentCap, currentKey = next(CaptchaData)
-if not currentCap then
-	currentCap = "B1C2A3"
-	currentKey = "ONYX_TEST_1"
-end
-
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "ONYX_FINAL_ULTIMATE"
 ScreenGui.ResetOnSpawn = false
@@ -1020,114 +990,6 @@ MainCanvas.Visible = false
 MainCanvas.Parent = ScreenGui
 Instance.new("UICorner", MainCanvas).CornerRadius = UDim.new(0, 12)
 
-local CaptchaFrame = Instance.new("Frame")
-CaptchaFrame.Size = UDim2.new(0, 320, 0, 220)
-CaptchaFrame.Position = UDim2.new(0.5, -160, 0.5, -110)
-CaptchaFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
-CaptchaFrame.BorderSizePixel = 0
-CaptchaFrame.Parent = ScreenGui
-Instance.new("UICorner", CaptchaFrame).CornerRadius = UDim.new(0, 10)
-
-local CapTitle = Instance.new("TextLabel")
-CapTitle.Size = UDim2.new(1, 0, 0, 40)
-CapTitle.Text = L("cap_title")
-CapTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
-CapTitle.Font = Enum.Font.GothamBold
-CapTitle.TextSize = 14
-CapTitle.BackgroundTransparency = 1
-CapTitle.Parent = CaptchaFrame
-
-local DisplayCap = Instance.new("TextLabel")
-DisplayCap.Size = UDim2.new(1, 0, 0, 40)
-DisplayCap.Position = UDim2.new(0, 0, 0, 40)
-DisplayCap.Text = L("captcha_prefix") .. currentCap
-DisplayCap.TextColor3 = Color3.fromRGB(0, 255, 180)
-DisplayCap.Font = Enum.Font.Code
-DisplayCap.TextSize = 22
-DisplayCap.BackgroundTransparency = 1
-DisplayCap.Parent = CaptchaFrame
-
-local function CreateInput(placeholder, pos)
-	local box = Instance.new("TextBox")
-	box.Size = UDim2.new(0, 260, 0, 35)
-	box.Position = pos
-	box.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-	box.PlaceholderText = placeholder
-	box.Text = ""
-	box.ClearTextOnFocus = false
-	box.TextColor3 = Color3.fromRGB(255, 255, 255)
-	box.Font = Enum.Font.Gotham
-	box.TextSize = 14
-	box.Parent = CaptchaFrame
-	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
-	return box
-end
-
-local Input1 = CreateInput(L("enter_captcha"), UDim2.new(0.5, -130, 0, 90))
-local Input2 = CreateInput(L("paste_key"), UDim2.new(0.5, -130, 0, 135))
-
-local Status = Instance.new("TextLabel")
-Status.Size = UDim2.new(1, 0, 0, 20)
-Status.Position = UDim2.new(0, 0, 0, 180)
-Status.Text = L("verify_prompt")
-Status.TextColor3 = Color3.fromRGB(150, 150, 150)
-Status.BackgroundTransparency = 1
-Status.Font = Enum.Font.Gotham
-Status.TextSize = 11
-Status.Parent = CaptchaFrame
-
-local WelcomeFrame = Instance.new("CanvasGroup")
-WelcomeFrame.Size = UDim2.new(0, 320, 0, 160)
-WelcomeFrame.Position = UDim2.new(0.5, -160, 0.5, -80)
-WelcomeFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
-WelcomeFrame.GroupTransparency = 1
-WelcomeFrame.Visible = false
-WelcomeFrame.Parent = ScreenGui
-Instance.new("UICorner", WelcomeFrame).CornerRadius = UDim.new(0, 15)
-
-local AvatarImg = Instance.new("ImageLabel")
-AvatarImg.Size = UDim2.new(0, 70, 0, 70)
-AvatarImg.Position = UDim2.new(0, 15, 0, 20)
-AvatarImg.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-AvatarImg.Image = "rbxthumb://type=AvatarHeadShot&id=" .. LocalPlayer.UserId .. "&w=150&h=150"
-AvatarImg.Parent = WelcomeFrame
-Instance.new("UICorner", AvatarImg).CornerRadius = UDim.new(1, 0)
-
-local WelText = Instance.new("TextLabel")
-WelText.Size = UDim2.new(0, 210, 0, 30)
-WelText.Position = UDim2.new(0, 95, 0, 30)
-WelText.Text = L("welcome") .. LocalPlayer.DisplayName
-WelText.TextColor3 = Color3.fromRGB(255, 255, 255)
-WelText.Font = Enum.Font.GothamBold
-WelText.TextSize = 18
-WelText.BackgroundTransparency = 1
-WelText.TextXAlignment = Enum.TextXAlignment.Left
-WelText.Parent = WelcomeFrame
-
-local StatusText = Instance.new("TextLabel")
-StatusText.Size = UDim2.new(0, 210, 0, 20)
-StatusText.Position = UDim2.new(0, 95, 0, 55)
-StatusText.Text = L("initializing")
-StatusText.TextColor3 = Color3.fromRGB(160, 160, 160)
-StatusText.Font = Enum.Font.Gotham
-StatusText.TextSize = 13
-StatusText.BackgroundTransparency = 1
-StatusText.TextXAlignment = Enum.TextXAlignment.Left
-StatusText.Parent = WelcomeFrame
-
-local LoadingBarBack = Instance.new("Frame")
-LoadingBarBack.Size = UDim2.new(1, -40, 0, 4)
-LoadingBarBack.Position = UDim2.new(0, 20, 1, -30)
-LoadingBarBack.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-LoadingBarBack.BorderSizePixel = 0
-LoadingBarBack.Parent = WelcomeFrame
-
-local LoadingBarFill = Instance.new("Frame")
-LoadingBarFill.Size = UDim2.new(0, 0, 1, 0)
-LoadingBarFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-LoadingBarFill.BorderSizePixel = 0
-LoadingBarFill.Parent = LoadingBarBack
-
 local function ToggleUIVisibility()
 	if isKilled then
 		return
@@ -1153,60 +1015,6 @@ local function ToggleUIVisibility()
 		end)
 	end
 end
-
-local function StartLoadingSequence()
-	if isVerifying or isKilled then
-		return
-	end
-	isVerifying = true
-
-	if CaptchaFrame and CaptchaFrame.Parent then
-		CaptchaFrame:Destroy()
-	end
-
-	WelcomeFrame.Visible = true
-	TweenService:Create(WelcomeFrame, TweenInfo.new(0.6), { GroupTransparency = 0 }):Play()
-	task.wait(0.4)
-	if isKilled then
-		return
-	end
-
-	local loadTween = TweenService:Create(LoadingBarFill, TweenInfo.new(1.8, Enum.EasingStyle.Quart), { Size = UDim2.new(1, 0, 1, 0) })
-	loadTween:Play()
-	loadTween.Completed:Wait()
-	if isKilled then
-		return
-	end
-
-	StatusText.Text = L("authorized")
-	StatusText.TextColor3 = Color3.fromRGB(255, 255, 255)
-	task.wait(0.35)
-	if isKilled then
-		return
-	end
-
-	WelcomeFrame:Destroy()
-	MainCanvas.Visible = true
-	TweenService:Create(MainCanvas, TweenInfo.new(0.6), { GroupTransparency = 0 }):Play()
-end
-
-local copiedForCurrentCap = false
-trackConn(Input1:GetPropertyChangedSignal("Text"):Connect(function()
-	if Input1.Text == currentCap and not copiedForCurrentCap then
-		copiedForCurrentCap = true
-		safeClipboard(currentKey)
-		Status.Text = L("key_copied")
-		Status.TextColor3 = Color3.fromRGB(255, 255, 0)
-	end
-end))
-
-trackConn(Input2:GetPropertyChangedSignal("Text"):Connect(function()
-	if Input2.Text == currentKey and not isVerifying then
-		Status.Text = L("success")
-		Status.TextColor3 = Color3.fromRGB(0, 255, 0)
-		task.delay(0.25, StartLoadingSequence)
-	end
-end))
 
 local function MakeDraggable(frame)
 	local dragging = false
@@ -1250,6 +1058,14 @@ local function MakeDraggable(frame)
 	end))
 end
 MakeDraggable(MainCanvas)
+
+local DEFAULT_COLLIDE_PARTS = {
+	HumanoidRootPart = true,
+	Torso = true,
+	UpperTorso = true,
+	LowerTorso = true,
+	Head = true,
+}
 
 local function saveCharacterCollisions(char)
 	if not char then
@@ -1397,6 +1213,27 @@ local function ApplyESP(character)
 		end
 	elseif tag then
 		tag:Destroy()
+	end
+end
+
+local function RefreshESPInfo()
+	if not States.ESP or isKilled then
+		return
+	end
+	for _, player in ipairs(Players:GetPlayers()) do
+		local char = player.Character
+		if player ~= LocalPlayer and char then
+			local root = char:FindFirstChild("HumanoidRootPart")
+			local head = char:FindFirstChild("Head") or root
+			if not States.ESPInfo then
+				local tag = head and head:FindFirstChild("ESP_Tag_ONYX")
+				if tag then
+					tag:Destroy()
+				end
+			else
+				ApplyESP(char)
+			end
+		end
 	end
 end
 
@@ -1983,9 +1820,7 @@ end, "toggle", "OTHER", "inf_jump")
 local espObj = CreateButton("ESP (PageUp)", btnSize, UDim2.new(0, 20, 0, 208), MainCanvas, ToggleESP, "toggle", "OTHER", "esp")
 CreateButton("ESP Info (Nick/Dist)", btnSize, UDim2.new(0, 20, 0, 246), MainCanvas, function(s)
 	States.ESPInfo = s
-	if States.ESP then
-		ToggleESP(true)
-	end
+	RefreshESPInfo()
 end, "toggle", "OTHER", "esp_info")
 local antiAfkObj = CreateButton("Anti-AFK", btnSize, UDim2.new(0, 20, 0, 284), MainCanvas, function(s)
 	States.AntiAFK = s
@@ -2160,27 +1995,6 @@ local function refreshLangMenuHighlights()
 end
 
 local function applyLocalization()
-	if CapTitle and CapTitle.Parent then
-		CapTitle.Text = WinterUI.Active and L("winter_cap_title") or L("cap_title")
-	end
-	if DisplayCap and DisplayCap.Parent then
-		DisplayCap.Text = L("captcha_prefix") .. currentCap
-	end
-	if Input1 and Input1.Parent then
-		Input1.PlaceholderText = L("enter_captcha")
-	end
-	if Input2 and Input2.Parent then
-		Input2.PlaceholderText = L("paste_key")
-	end
-	if Status and Status.Parent then
-		Status.Text = L("verify_prompt")
-	end
-	if WelText and WelText.Parent then
-		WelText.Text = L("welcome") .. LocalPlayer.DisplayName
-	end
-	if StatusText and StatusText.Parent then
-		StatusText.Text = isVerifying and L("authorized") or L("initializing")
-	end
 	if Title and Title.Parent then
 		Title.Text = L("panel_title")
 	end
@@ -2387,11 +2201,7 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 	local now = os.clock()
 	if States.ESP and States.ESPInfo and now - lastEspTick >= 0.35 then
 		lastEspTick = now
-		for _, p in ipairs(Players:GetPlayers()) do
-			if p ~= LocalPlayer and p.Character then
-				ApplyESP(p.Character)
-			end
-		end
+		RefreshESPInfo()
 	end
 
 	if now - WinterUI.LastDateCheck >= 60 then
@@ -2645,76 +2455,8 @@ local function styleWinterInterface()
 	WinterUI.AnimatedStrokes = {}
 	WinterUI.SnowLayers = {}
 
-	addWinterCardStyle(CaptchaFrame, Color3.fromRGB(125, 215, 255))
-	addWinterCardStyle(WelcomeFrame, Color3.fromRGB(170, 230, 255))
 	addWinterCardStyle(MainCanvas, Color3.fromRGB(125, 215, 255))
-
-	makeGuiSnow(CaptchaFrame, "ONYX_CaptchaSnow", 32, 2)
-	makeGuiSnow(WelcomeFrame, "ONYX_WelcomeSnow", 26, 2)
 	makeGuiSnow(MainCanvas, "ONYX_PanelSnow", 42, 3)
-
-	for _, field in ipairs({ Input1, Input2 }) do
-		if field and field.Parent then
-			field.BackgroundColor3 = Color3.fromRGB(235, 245, 253)
-			field.BackgroundTransparency = 0
-			field.TextColor3 = Color3.fromRGB(18, 39, 61)
-			field.PlaceholderColor3 = Color3.fromRGB(91, 116, 139)
-			field.Font = Enum.Font.GothamMedium
-			field.TextSize = 14
-			field.ClearTextOnFocus = false
-			field.ZIndex = 5
-
-			local fieldStroke = field:FindFirstChild("ONYX_WinterFieldStroke")
-			if not fieldStroke then
-				fieldStroke = Instance.new("UIStroke")
-				fieldStroke.Name = "ONYX_WinterFieldStroke"
-				fieldStroke.Parent = field
-			end
-			fieldStroke.Color = Color3.fromRGB(137, 205, 245)
-			fieldStroke.Thickness = 1
-			fieldStroke.Transparency = 0.05
-		end
-	end
-
-	for _, object in ipairs({ CapTitle, DisplayCap, Status, AvatarImg, WelText, StatusText, LoadingBarBack }) do
-		if object and object.Parent then
-			object.ZIndex = 5
-		end
-	end
-	if LoadingBarFill then
-		LoadingBarFill.ZIndex = 6
-	end
-
-	if CapTitle then
-		CapTitle.Text = L("winter_cap_title")
-		CapTitle.TextColor3 = Color3.fromRGB(245, 251, 255)
-		CapTitle.Font = Enum.Font.GothamBold
-	end
-	if DisplayCap then
-		DisplayCap.TextColor3 = Color3.fromRGB(195, 240, 255)
-	end
-	if Status then
-		Status.TextColor3 = Color3.fromRGB(235, 245, 255)
-	end
-	if WelText then
-		WelText.TextColor3 = Color3.fromRGB(235, 247, 255)
-	end
-	if StatusText then
-		StatusText.TextColor3 = Color3.fromRGB(235, 246, 255)
-	end
-
-	if LoadingBarBack then
-		LoadingBarBack.BackgroundColor3 = Color3.fromRGB(70, 100, 130)
-		local fillGradient = LoadingBarFill:FindFirstChildOfClass("UIGradient")
-		if not fillGradient then
-			fillGradient = Instance.new("UIGradient")
-			fillGradient.Parent = LoadingBarFill
-		end
-		fillGradient.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(75, 150, 255)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 235, 255)),
-		})
-	end
 
 	if Title then
 		Title.Text = L("panel_title")
@@ -2752,84 +2494,23 @@ local function removeWinterInterfaceStyle()
 		SecretWorld.Stage = 0
 	end
 
-	for _, frame in ipairs({ CaptchaFrame, WelcomeFrame, MainCanvas }) do
-		if frame and frame.Parent then
-			for _, name in ipairs({
-				"ONYX_WinterCardGradient",
-				"ONYX_WinterStroke",
-				"ONYX_WinterShadow",
-				"ONYX_WinterAccent",
-				"ONYX_CaptchaSnow",
-				"ONYX_WelcomeSnow",
-				"ONYX_PanelSnow",
-			}) do
-				local object = frame:FindFirstChild(name)
-				if object then
-					object:Destroy()
-				end
-			end
-			frame.ClipsDescendants = false
-		end
-	end
-
-	for _, field in ipairs({ Input1, Input2 }) do
-		if field and field.Parent then
-			field.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-			field.TextColor3 = Color3.fromRGB(255, 255, 255)
-			field.PlaceholderColor3 = Color3.fromRGB(160, 160, 160)
-			field.ZIndex = 1
-			local fieldStroke = field:FindFirstChild("ONYX_WinterFieldStroke")
-			if fieldStroke then
-				fieldStroke:Destroy()
+	if MainCanvas and MainCanvas.Parent then
+		for _, name in ipairs({
+			"ONYX_WinterCardGradient",
+			"ONYX_WinterStroke",
+			"ONYX_WinterShadow",
+			"ONYX_WinterAccent",
+			"ONYX_PanelSnow",
+		}) do
+			local object = MainCanvas:FindFirstChild(name)
+			if object then
+				object:Destroy()
 			end
 		end
-	end
-
-	for _, object in ipairs({ CapTitle, DisplayCap, Status, AvatarImg, WelText, StatusText, LoadingBarBack }) do
-		if object and object.Parent then
-			object.ZIndex = 1
-		end
-	end
-	if LoadingBarFill then
-		LoadingBarFill.ZIndex = 1
-	end
-
-	if CaptchaFrame then
-		CaptchaFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
-	end
-	if WelcomeFrame then
-		WelcomeFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
-	end
-	if MainCanvas then
+		MainCanvas.ClipsDescendants = false
 		MainCanvas.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
 	end
 
-	if CapTitle then
-		CapTitle.Text = L("cap_title")
-		CapTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
-	end
-	if DisplayCap then
-		DisplayCap.TextColor3 = Color3.fromRGB(0, 255, 180)
-	end
-	if Status then
-		Status.TextColor3 = Color3.fromRGB(150, 150, 150)
-	end
-	if WelText then
-		WelText.TextColor3 = Color3.fromRGB(255, 255, 255)
-	end
-	if StatusText then
-		StatusText.TextColor3 = Color3.fromRGB(160, 160, 160)
-	end
-	if LoadingBarBack then
-		LoadingBarBack.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-	end
-	if LoadingBarFill then
-		local gradient = LoadingBarFill:FindFirstChildOfClass("UIGradient")
-		if gradient then
-			gradient:Destroy()
-		end
-		LoadingBarFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	end
 	if Title then
 		Title.Text = L("panel_title")
 		Title.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -2874,3 +2555,41 @@ function setWinterUI(enabled)
 end
 
 setWinterUI(winterDateActive())
+
+local function launchWithCaptcha()
+	local okHttp, src = pcall(function()
+		return game:HttpGet(CAPTCHA_URL)
+	end)
+	local mod = nil
+	if okHttp and type(src) == "string" and #src > 0 then
+		local fn = loadstring(src)
+		if fn then
+			local okRun, res = pcall(fn)
+			if okRun and type(res) == "table" and type(res.Run) == "function" then
+				mod = res
+			end
+		end
+	end
+
+	if mod then
+		isVerifying = false
+		mod.Run({
+			ScreenGui = ScreenGui,
+			MainCanvas = MainCanvas,
+			IsWinter = function()
+				return WinterUI.Active
+			end,
+			OnDone = function()
+				isVerifying = true
+				refreshTargetLabel()
+			end,
+		})
+	else
+		isVerifying = true
+		MainCanvas.Visible = true
+		TweenService:Create(MainCanvas, TweenInfo.new(0.4), { GroupTransparency = 0 }):Play()
+		refreshTargetLabel()
+	end
+end
+
+launchWithCaptcha()
