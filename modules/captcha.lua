@@ -121,7 +121,7 @@ local function loadUserAvatar(imageLabel, userId)
 end
 
 local function applyWinterFrameStyle(frame, flakeCount)
-	frame.BackgroundColor3 = Color3.fromRGB(16, 38, 66)
+	frame.BackgroundColor3 = Color3.fromRGB(10, 24, 44)
 	frame.BorderSizePixel = 0
 	frame.ClipsDescendants = true
 
@@ -133,9 +133,9 @@ local function applyWinterFrameStyle(frame, flakeCount)
 	grad.Name = "WinterBG"
 	grad.Rotation = 90
 	grad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 62, 108)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(11, 27, 50)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(6, 15, 30)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(14, 38, 68)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(7, 17, 33)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(3, 8, 18)),
 	})
 	grad.Parent = frame
 
@@ -221,27 +221,25 @@ function CaptchaModule.Run(opts)
 	local currentCap, currentKey = generateCaptcha()
 	local winter = type(isWinter) == "function" and isWinter() or false
 
-	-- Затемнение фона на время капчи и загрузки профиля
-	local Backdrop = Instance.new("Frame")
+	-- Затемнение на весь экран (с запасом по краям для inset/скейла)
+	local Backdrop = Instance.new("TextButton")
 	Backdrop.Name = "ONYX_VerifyBackdrop"
-	Backdrop.Size = UDim2.fromScale(1, 1)
-	Backdrop.Position = UDim2.fromOffset(0, 0)
-	Backdrop.BackgroundColor3 = winter and Color3.fromRGB(4, 11, 22) or Color3.fromRGB(0, 0, 0)
-	Backdrop.BackgroundTransparency = 1
+	Backdrop.Size = UDim2.new(2, 0, 2, 0)
+	Backdrop.Position = UDim2.fromScale(-0.5, -0.5)
+	Backdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	Backdrop.BackgroundTransparency = 0.55
 	Backdrop.BorderSizePixel = 0
+	Backdrop.Text = ""
+	Backdrop.AutoButtonColor = false
 	Backdrop.Active = true
-	Backdrop.ZIndex = 8
+	Backdrop.ZIndex = 7
 	Backdrop.Parent = screenGui
-
-	TweenService:Create(Backdrop, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {
-		BackgroundTransparency = winter and 0.42 or 0.55,
-	}):Play()
 
 	local CaptchaFrame = Instance.new("Frame")
 	CaptchaFrame.Name = "ONYX_CaptchaFrame"
 	CaptchaFrame.Size = UDim2.new(0, 360, 0, 244)
 	CaptchaFrame.Position = UDim2.new(0.5, -180, 0.5, -122)
-	CaptchaFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
+	CaptchaFrame.BackgroundColor3 = Color3.fromRGB(10, 14, 20)
 	CaptchaFrame.BorderSizePixel = 0
 	CaptchaFrame.ZIndex = 10
 	CaptchaFrame.Parent = screenGui
@@ -311,7 +309,7 @@ function CaptchaModule.Run(opts)
 	WelcomeFrame.Name = "ONYX_WelcomeFrame"
 	WelcomeFrame.Size = UDim2.new(0, 340, 0, 160)
 	WelcomeFrame.Position = UDim2.new(0.5, -170, 0.5, -80)
-	WelcomeFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+	WelcomeFrame.BackgroundColor3 = Color3.fromRGB(8, 14, 24)
 	WelcomeFrame.BackgroundTransparency = 1
 	WelcomeFrame.Visible = false
 	WelcomeFrame.ZIndex = 15
@@ -402,7 +400,7 @@ function CaptchaModule.Run(opts)
 		WelcomeFrame.Visible = true
 
 		local info = TweenInfo.new(0.45)
-		TweenService:Create(WelcomeFrame, info, { BackgroundTransparency = 0 }):Play()
+		TweenService:Create(WelcomeFrame, info, { BackgroundTransparency = 0.08 }):Play()
 		TweenService:Create(WelText, info, { TextTransparency = 0 }):Play()
 		TweenService:Create(StatusText, info, { TextTransparency = 0 }):Play()
 		TweenService:Create(BarBack, info, { BackgroundTransparency = 0 }):Play()
