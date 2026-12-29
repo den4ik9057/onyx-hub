@@ -196,33 +196,6 @@ local function applyWinterFrameStyle(frame, flakeCount)
 	end)
 end
 
-local function createBackdropGui(parent, winter)
-	local old = parent:FindFirstChild("ONYX_BackdropGui")
-	if old then old:Destroy() end
-
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "ONYX_BackdropGui"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-	gui.DisplayOrder = 50
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.Parent = parent
-
-	local dim = Instance.new("Frame")
-	dim.Size = UDim2.fromScale(1, 1)
-	dim.BackgroundColor3 = winter and Color3.fromRGB(3, 9, 18) or Color3.fromRGB(0, 0, 0)
-	dim.BackgroundTransparency = 1
-	dim.BorderSizePixel = 0
-	dim.Active = true
-	dim.Parent = gui
-
-	TweenService:Create(dim, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {
-		BackgroundTransparency = winter and 0.35 or 0.5,
-	}):Play()
-
-	return gui, dim
-end
-
 function CaptchaModule.Run(opts)
 	opts = opts or {}
 	local screenGui = opts.ScreenGui
@@ -235,10 +208,15 @@ function CaptchaModule.Run(opts)
 		return
 	end
 
-	for _, name in ipairs({ "ONYX_CaptchaFrame", "ONYX_WelcomeFrame" }) do
-		local old = screenGui:FindFirstChild(name)
+	for _, name in ipairs({ "ONYX_CaptchaFrame", "ONYX_WelcomeFrame", "ONYX_VerifyBackdrop", "ONYX_BackdropGui" }) do
+		local old = (screenGui.Parent and screenGui.Parent:FindFirstChild(name)) or screenGui:FindFirstChild(name)
 		if old then old:Destroy() end
 	end
+
+	pcall(function()
+		screenGui.IgnoreGuiInset = true
+		screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
+	end)
 
 	local lang = detectLang()
 	local function T(k)
@@ -248,8 +226,19 @@ function CaptchaModule.Run(opts)
 	local currentCap, currentKey = generateCaptcha()
 	local winter = type(isWinter) == "function" and isWinter() or false
 
-	local backdropParent = screenGui.Parent or game:GetService("CoreGui")
-	local BackdropGui, BackdropDim = createBackdropGui(backdropParent, winter)
+	-- Затемнение внутри основного ScreenGui с глобальным ZIndex
+	local Backdrop = Instance.new("TextButton")
+	Backdrop.Name = "ONYX_VerifyBackdrop"
+	Backdrop.Size = UDim2.new(1.2, 0, 1.2, 0)
+	Backdrop.Position = UDim2.fromScale(-0.1, -0.1)
+	Backdrop.BackgroundColor3 = winter and Color3.fromRGB(4, 11, 22) or Color3.fromRGB(0, 0, 0)
+	Backdrop.BackgroundTransparency = 0.45
+	Backdrop.BorderSizePixel = 0
+	Backdrop.Text = ""
+	Backdrop.AutoButtonColor = false
+	Backdrop.Active = true
+	Backdrop.ZIndex = 5
+	Backdrop.Parent = screenGui
 
 	local CaptchaFrame = Instance.new("Frame")
 	CaptchaFrame.Name = "ONYX_CaptchaFrame"
@@ -257,7 +246,7 @@ function CaptchaModule.Run(opts)
 	CaptchaFrame.Position = UDim2.new(0.5, -180, 0.5, -122)
 	CaptchaFrame.BackgroundColor3 = Color3.fromRGB(10, 14, 20)
 	CaptchaFrame.BorderSizePixel = 0
-	CaptchaFrame.ZIndex = 10
+	CaptchaFrame.ZIndex = 20
 	CaptchaFrame.Parent = screenGui
 	Instance.new("UICorner", CaptchaFrame).CornerRadius = UDim.new(0, 14)
 
@@ -269,7 +258,7 @@ function CaptchaModule.Run(opts)
 	CapTitle.Font = Enum.Font.GothamBold
 	CapTitle.TextSize = 15
 	CapTitle.BackgroundTransparency = 1
-	CapTitle.ZIndex = 14
+	CapTitle.ZIndex = 24
 	CapTitle.Parent = CaptchaFrame
 
 	local DisplayCap = Instance.new("TextLabel")
@@ -282,7 +271,7 @@ function CaptchaModule.Run(opts)
 	DisplayCap.TextScaled = false
 	DisplayCap.TextXAlignment = Enum.TextXAlignment.Center
 	DisplayCap.BackgroundTransparency = 1
-	DisplayCap.ZIndex = 14
+	DisplayCap.ZIndex = 24
 	DisplayCap.Parent = CaptchaFrame
 
 	local function makeBox(placeholder, y)
@@ -297,7 +286,7 @@ function CaptchaModule.Run(opts)
 		box.TextColor3 = winter and Color3.fromRGB(18, 40, 68) or Color3.fromRGB(255, 255, 255)
 		box.Font = Enum.Font.GothamBold
 		box.TextSize = 15
-		box.ZIndex = 14
+		box.ZIndex = 24
 		box.Parent = CaptchaFrame
 		Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
 		return box
@@ -314,7 +303,7 @@ function CaptchaModule.Run(opts)
 	Status.BackgroundTransparency = 1
 	Status.Font = Enum.Font.Gotham
 	Status.TextSize = 12
-	Status.ZIndex = 14
+	Status.ZIndex = 24
 	Status.Parent = CaptchaFrame
 
 	if winter then
@@ -328,7 +317,7 @@ function CaptchaModule.Run(opts)
 	WelcomeFrame.BackgroundColor3 = Color3.fromRGB(8, 14, 24)
 	WelcomeFrame.BackgroundTransparency = 1
 	WelcomeFrame.Visible = false
-	WelcomeFrame.ZIndex = 15
+	WelcomeFrame.ZIndex = 30
 	WelcomeFrame.Parent = screenGui
 	Instance.new("UICorner", WelcomeFrame).CornerRadius = UDim.new(0, 15)
 
@@ -339,7 +328,7 @@ function CaptchaModule.Run(opts)
 	AvatarHolder.BackgroundColor3 = Color3.fromRGB(32, 66, 106)
 	AvatarHolder.BorderSizePixel = 0
 	AvatarHolder.ClipsDescendants = true
-	AvatarHolder.ZIndex = 18
+	AvatarHolder.ZIndex = 32
 	AvatarHolder.Parent = WelcomeFrame
 	Instance.new("UICorner", AvatarHolder).CornerRadius = UDim.new(1, 0)
 
@@ -355,7 +344,7 @@ function CaptchaModule.Run(opts)
 	AvatarImage.BackgroundTransparency = 0
 	AvatarImage.BorderSizePixel = 0
 	AvatarImage.ScaleType = Enum.ScaleType.Crop
-	AvatarImage.ZIndex = 19
+	AvatarImage.ZIndex = 33
 	AvatarImage.Parent = AvatarHolder
 	Instance.new("UICorner", AvatarImage).CornerRadius = UDim.new(1, 0)
 	loadUserAvatar(AvatarImage, LocalPlayer and LocalPlayer.UserId)
@@ -371,7 +360,7 @@ function CaptchaModule.Run(opts)
 	WelText.Font = Enum.Font.GothamBold
 	WelText.TextSize = 17
 	WelText.BackgroundTransparency = 1
-	WelText.ZIndex = 18
+	WelText.ZIndex = 32
 	WelText.Parent = WelcomeFrame
 
 	local StatusText = Instance.new("TextLabel")
@@ -384,7 +373,7 @@ function CaptchaModule.Run(opts)
 	StatusText.Font = Enum.Font.Gotham
 	StatusText.TextSize = 13
 	StatusText.BackgroundTransparency = 1
-	StatusText.ZIndex = 18
+	StatusText.ZIndex = 32
 	StatusText.Parent = WelcomeFrame
 
 	local BarBack = Instance.new("Frame")
@@ -393,23 +382,19 @@ function CaptchaModule.Run(opts)
 	BarBack.BackgroundColor3 = Color3.fromRGB(45, 65, 85)
 	BarBack.BackgroundTransparency = 1
 	BarBack.BorderSizePixel = 0
-	BarBack.ZIndex = 18
+	BarBack.ZIndex = 32
 	BarBack.Parent = WelcomeFrame
 
 	local BarFill = Instance.new("Frame")
 	BarFill.Size = UDim2.new(0, 0, 1, 0)
 	BarFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	BarFill.BorderSizePixel = 0
-	BarFill.ZIndex = 19
+	BarFill.ZIndex = 33
 	BarFill.Parent = BarBack
 
 	if winter then
 		applyWinterFrameStyle(WelcomeFrame, 16)
 	end
-
-	-- Поднимаем DisplayOrder основного GUI выше затемнения, чтобы окна оставались поверх него
-	local prevDisplayOrder = screenGui.DisplayOrder
-	screenGui.DisplayOrder = 60
 
 	local busy, copied = false, false
 
@@ -432,14 +417,13 @@ function CaptchaModule.Run(opts)
 		StatusText.Text = T("authorized")
 		task.wait(0.3)
 
-		if BackdropDim and BackdropDim.Parent then
-			TweenService:Create(BackdropDim, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
+		if Backdrop and Backdrop.Parent then
+			TweenService:Create(Backdrop, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
 		end
 		WelcomeFrame:Destroy()
-		screenGui.DisplayOrder = prevDisplayOrder
 		task.delay(0.36, function()
-			if BackdropGui and BackdropGui.Parent then
-				BackdropGui:Destroy()
+			if Backdrop and Backdrop.Parent then
+				Backdrop:Destroy()
 			end
 		end)
 
