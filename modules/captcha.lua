@@ -64,16 +64,16 @@ local function safeClipboard(text)
 	end)
 end
 
-local function trimUpper(s)
+local function normalizeInput(s)
 	s = tostring(s or "")
-	s = string.gsub(s, "^%s+", "")
-	s = string.gsub(s, "%s+$", "")
+	s = string.gsub(s, "%s+", "")
 	return string.upper(s)
 end
 
 local function generateCaptcha()
 	local charset = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-	local seed = math.floor((os.clock() * 1000000) % 2147483647) + (LocalPlayer and LocalPlayer.UserId or 0)
+	local uid = (LocalPlayer and LocalPlayer.UserId) or 0
+	local seed = (math.floor(os.clock() * 1e6) + uid * 97) % 2147483647
 	local rng = Random.new(seed)
 	local chars = {}
 	for i = 1, 6 do
@@ -110,6 +110,9 @@ local function applyWinterFrameStyle(frame, flakeCount)
 	stroke.Color = Color3.fromRGB(65, 190, 255)
 	stroke.Parent = frame
 
+	local oldSnow = frame:FindFirstChild("SnowLayer")
+	if oldSnow then oldSnow:Destroy() end
+
 	local snow = Instance.new("Frame")
 	snow.Name = "SnowLayer"
 	snow.Size = UDim2.fromScale(1, 1)
@@ -118,7 +121,7 @@ local function applyWinterFrameStyle(frame, flakeCount)
 	snow.ZIndex = frame.ZIndex + 1
 	snow.Parent = frame
 
-	local rng = Random.new(math.floor((os.clock() * 100000) % 2147483647))
+	local rng = Random.new((math.floor(os.clock() * 1e5) + flakeCount * 31) % 2147483647)
 	local flakes = {}
 	for i = 1, flakeCount do
 		local sz = rng:NextNumber(2, 5)
@@ -169,6 +172,9 @@ function CaptchaModule.Run(opts)
 		return
 	end
 
+	local oldCap = screenGui:FindFirstChild("ONYX_CaptchaFrame")
+	if oldCap then oldCap:Destroy() end
+
 	local lang = detectLang()
 	local function T(k)
 		return (LocalePack[lang] and LocalePack[lang][k]) or LocalePack.en[k] or k
@@ -178,6 +184,7 @@ function CaptchaModule.Run(opts)
 	local winter = type(isWinter) == "function" and isWinter() or false
 
 	local CaptchaFrame = Instance.new("Frame")
+	CaptchaFrame.Name = "ONYX_CaptchaFrame"
 	CaptchaFrame.Size = UDim2.new(0, 360, 0, 244)
 	CaptchaFrame.Position = UDim2.new(0.5, -180, 0.5, -122)
 	CaptchaFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
@@ -204,8 +211,9 @@ function CaptchaModule.Run(opts)
 	DisplayCap.TextColor3 = winter and Color3.fromRGB(175, 235, 255) or Color3.fromRGB(0, 255, 180)
 	DisplayCap.Font = Enum.Font.Code
 	DisplayCap.TextSize = 24
+	DisplayCap.TextScaled = false
+	DisplayCap.TextXAlignment = Enum.TextXAlignment.Center
 	DisplayCap.BackgroundTransparency = 1
-	DisplayCap.TextTruncate = Enum.TextTruncate.AtEnd
 	DisplayCap.ZIndex = 14
 	DisplayCap.Parent = CaptchaFrame
 
@@ -317,7 +325,7 @@ function CaptchaModule.Run(opts)
 	end
 
 	Input1:GetPropertyChangedSignal("Text"):Connect(function()
-		if trimUpper(Input1.Text) == currentCap and not copied then
+		if normalizeInput(Input1.Text) == currentCap and not copied then
 			copied = true
 			safeClipboard(currentKey)
 			Status.Text = T("key_copied")
@@ -326,7 +334,7 @@ function CaptchaModule.Run(opts)
 	end)
 
 	Input2:GetPropertyChangedSignal("Text"):Connect(function()
-		if trimUpper(Input2.Text) == currentKey then
+		if normalizeInput(Input2.Text) == currentKey then
 			Status.Text = T("success")
 			Status.TextColor3 = Color3.fromRGB(120, 255, 180)
 			task.delay(0.2, finish)
