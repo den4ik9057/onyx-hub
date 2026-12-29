@@ -196,6 +196,33 @@ local function applyWinterFrameStyle(frame, flakeCount)
 	end)
 end
 
+local function createBackdropGui(parent, winter)
+	local old = parent:FindFirstChild("ONYX_BackdropGui")
+	if old then old:Destroy() end
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "ONYX_BackdropGui"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 50
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = parent
+
+	local dim = Instance.new("Frame")
+	dim.Size = UDim2.fromScale(1, 1)
+	dim.BackgroundColor3 = winter and Color3.fromRGB(3, 9, 18) or Color3.fromRGB(0, 0, 0)
+	dim.BackgroundTransparency = 1
+	dim.BorderSizePixel = 0
+	dim.Active = true
+	dim.Parent = gui
+
+	TweenService:Create(dim, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {
+		BackgroundTransparency = winter and 0.35 or 0.5,
+	}):Play()
+
+	return gui, dim
+end
+
 function CaptchaModule.Run(opts)
 	opts = opts or {}
 	local screenGui = opts.ScreenGui
@@ -208,7 +235,7 @@ function CaptchaModule.Run(opts)
 		return
 	end
 
-	for _, name in ipairs({ "ONYX_CaptchaFrame", "ONYX_WelcomeFrame", "ONYX_VerifyBackdrop" }) do
+	for _, name in ipairs({ "ONYX_CaptchaFrame", "ONYX_WelcomeFrame" }) do
 		local old = screenGui:FindFirstChild(name)
 		if old then old:Destroy() end
 	end
@@ -221,19 +248,8 @@ function CaptchaModule.Run(opts)
 	local currentCap, currentKey = generateCaptcha()
 	local winter = type(isWinter) == "function" and isWinter() or false
 
-	-- Затемнение на весь экран (с запасом по краям для inset/скейла)
-	local Backdrop = Instance.new("TextButton")
-	Backdrop.Name = "ONYX_VerifyBackdrop"
-	Backdrop.Size = UDim2.new(2, 0, 2, 0)
-	Backdrop.Position = UDim2.fromScale(-0.5, -0.5)
-	Backdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-	Backdrop.BackgroundTransparency = 0.55
-	Backdrop.BorderSizePixel = 0
-	Backdrop.Text = ""
-	Backdrop.AutoButtonColor = false
-	Backdrop.Active = true
-	Backdrop.ZIndex = 7
-	Backdrop.Parent = screenGui
+	local backdropParent = screenGui.Parent or game:GetService("CoreGui")
+	local BackdropGui, BackdropDim = createBackdropGui(backdropParent, winter)
 
 	local CaptchaFrame = Instance.new("Frame")
 	CaptchaFrame.Name = "ONYX_CaptchaFrame"
@@ -391,6 +407,10 @@ function CaptchaModule.Run(opts)
 		applyWinterFrameStyle(WelcomeFrame, 16)
 	end
 
+	-- Поднимаем DisplayOrder основного GUI выше затемнения, чтобы окна оставались поверх него
+	local prevDisplayOrder = screenGui.DisplayOrder
+	screenGui.DisplayOrder = 60
+
 	local busy, copied = false, false
 
 	local function finish()
@@ -412,12 +432,14 @@ function CaptchaModule.Run(opts)
 		StatusText.Text = T("authorized")
 		task.wait(0.3)
 
-		local fadeOut = TweenService:Create(Backdrop, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 })
-		fadeOut:Play()
+		if BackdropDim and BackdropDim.Parent then
+			TweenService:Create(BackdropDim, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
+		end
 		WelcomeFrame:Destroy()
+		screenGui.DisplayOrder = prevDisplayOrder
 		task.delay(0.36, function()
-			if Backdrop and Backdrop.Parent then
-				Backdrop:Destroy()
+			if BackdropGui and BackdropGui.Parent then
+				BackdropGui:Destroy()
 			end
 		end)
 
