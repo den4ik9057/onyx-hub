@@ -71,6 +71,19 @@ local function trimUpper(s)
 	return string.upper(s)
 end
 
+local function generateCaptcha()
+	local charset = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	local seed = math.floor((os.clock() * 1000000) % 2147483647) + (LocalPlayer and LocalPlayer.UserId or 0)
+	local rng = Random.new(seed)
+	local chars = {}
+	for i = 1, 6 do
+		local idx = rng:NextInteger(1, #charset)
+		chars[i] = string.sub(charset, idx, idx)
+	end
+	local code = table.concat(chars)
+	return code, "ONYX_" .. code
+end
+
 local function applyWinterFrameStyle(frame, flakeCount)
 	frame.BackgroundColor3 = Color3.fromRGB(16, 38, 66)
 	frame.BorderSizePixel = 0
@@ -105,7 +118,7 @@ local function applyWinterFrameStyle(frame, flakeCount)
 	snow.ZIndex = frame.ZIndex + 1
 	snow.Parent = frame
 
-	local rng = Random.new(os.clock() * 100000 % 2147483647)
+	local rng = Random.new(math.floor((os.clock() * 100000) % 2147483647))
 	local flakes = {}
 	for i = 1, flakeCount do
 		local sz = rng:NextNumber(2, 5)
@@ -161,16 +174,7 @@ function CaptchaModule.Run(opts)
 		return (LocalePack[lang] and LocalePack[lang][k]) or LocalePack.en[k] or k
 	end
 
-	local charset = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-	local rng = Random.new(os.clock() * 100000 % 2147483647 + (LocalPlayer and LocalPlayer.UserId or 0))
-	local cChars, kChars = {}, { "ONYX_" }
-	for _ = 1, 6 do
-		table.insert(cChars, string.sub(charset, rng:NextInteger(1, #charset), rng:NextInteger(1, #charset)))
-		table.insert(kChars, string.sub(charset, rng:NextInteger(1, #charset), rng:NextInteger(1, #charset)))
-	end
-
-	local currentCap = table.concat(cChars)
-	local currentKey = table.concat(kChars)
+	local currentCap, currentKey = generateCaptcha()
 	local winter = type(isWinter) == "function" and isWinter() or false
 
 	local CaptchaFrame = Instance.new("Frame")
@@ -201,6 +205,7 @@ function CaptchaModule.Run(opts)
 	DisplayCap.Font = Enum.Font.Code
 	DisplayCap.TextSize = 24
 	DisplayCap.BackgroundTransparency = 1
+	DisplayCap.TextTruncate = Enum.TextTruncate.AtEnd
 	DisplayCap.ZIndex = 14
 	DisplayCap.Parent = CaptchaFrame
 
