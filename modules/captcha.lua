@@ -208,11 +208,10 @@ function CaptchaModule.Run(opts)
 		return
 	end
 
-	local oldCap = screenGui:FindFirstChild("ONYX_CaptchaFrame")
-	if oldCap then oldCap:Destroy() end
-
-	local oldWel = screenGui:FindFirstChild("ONYX_WelcomeFrame")
-	if oldWel then oldWel:Destroy() end
+	for _, name in ipairs({ "ONYX_CaptchaFrame", "ONYX_WelcomeFrame", "ONYX_VerifyBackdrop" }) do
+		local old = screenGui:FindFirstChild(name)
+		if old then old:Destroy() end
+	end
 
 	local lang = detectLang()
 	local function T(k)
@@ -221,6 +220,22 @@ function CaptchaModule.Run(opts)
 
 	local currentCap, currentKey = generateCaptcha()
 	local winter = type(isWinter) == "function" and isWinter() or false
+
+	-- Затемнение фона на время капчи и загрузки профиля
+	local Backdrop = Instance.new("Frame")
+	Backdrop.Name = "ONYX_VerifyBackdrop"
+	Backdrop.Size = UDim2.fromScale(1, 1)
+	Backdrop.Position = UDim2.fromOffset(0, 0)
+	Backdrop.BackgroundColor3 = winter and Color3.fromRGB(4, 11, 22) or Color3.fromRGB(0, 0, 0)
+	Backdrop.BackgroundTransparency = 1
+	Backdrop.BorderSizePixel = 0
+	Backdrop.Active = true
+	Backdrop.ZIndex = 8
+	Backdrop.Parent = screenGui
+
+	TweenService:Create(Backdrop, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {
+		BackgroundTransparency = winter and 0.42 or 0.55,
+	}):Play()
 
 	local CaptchaFrame = Instance.new("Frame")
 	CaptchaFrame.Name = "ONYX_CaptchaFrame"
@@ -398,7 +413,16 @@ function CaptchaModule.Run(opts)
 		t.Completed:Wait()
 		StatusText.Text = T("authorized")
 		task.wait(0.3)
+
+		local fadeOut = TweenService:Create(Backdrop, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 })
+		fadeOut:Play()
 		WelcomeFrame:Destroy()
+		task.delay(0.36, function()
+			if Backdrop and Backdrop.Parent then
+				Backdrop:Destroy()
+			end
+		end)
+
 		mainCanvas.Visible = true
 		TweenService:Create(mainCanvas, TweenInfo.new(0.5), { GroupTransparency = 0 }):Play()
 		if onDone then onDone() end
