@@ -64,6 +64,86 @@ local function safeClipboard(text)
 	end)
 end
 
+local function trimUpper(s)
+	s = tostring(s or "")
+	s = string.gsub(s, "^%s+", "")
+	s = string.gsub(s, "%s+$", "")
+	return string.upper(s)
+end
+
+local function applyWinterFrameStyle(frame, flakeCount)
+	frame.BackgroundColor3 = Color3.fromRGB(16, 38, 66)
+	frame.BorderSizePixel = 0
+	frame.ClipsDescendants = true
+
+	local corner = frame:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 16)
+	corner.Parent = frame
+
+	local grad = frame:FindFirstChild("WinterBG") or Instance.new("UIGradient")
+	grad.Name = "WinterBG"
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 62, 108)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(11, 27, 50)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(6, 15, 30)),
+	})
+	grad.Parent = frame
+
+	local stroke = frame:FindFirstChild("WinterBorder") or Instance.new("UIStroke")
+	stroke.Name = "WinterBorder"
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Thickness = 2.5
+	stroke.Color = Color3.fromRGB(65, 190, 255)
+	stroke.Parent = frame
+
+	local snow = Instance.new("Frame")
+	snow.Name = "SnowLayer"
+	snow.Size = UDim2.fromScale(1, 1)
+	snow.BackgroundTransparency = 1
+	snow.Active = false
+	snow.ZIndex = frame.ZIndex + 1
+	snow.Parent = frame
+
+	local rng = Random.new(os.clock() * 100000 % 2147483647)
+	local flakes = {}
+	for i = 1, flakeCount do
+		local sz = rng:NextNumber(2, 5)
+		local p = Instance.new("Frame")
+		p.Size = UDim2.fromOffset(sz, sz)
+		p.Position = UDim2.fromScale(rng:NextNumber(), rng:NextNumber())
+		p.BackgroundColor3 = Color3.fromRGB(235, 248, 255)
+		p.BackgroundTransparency = rng:NextNumber(0.15, 0.55)
+		p.BorderSizePixel = 0
+		p.Active = false
+		p.ZIndex = snow.ZIndex
+		p.Parent = snow
+		Instance.new("UICorner", p).CornerRadius = UDim.new(1, 0)
+		table.insert(flakes, {
+			Obj = p,
+			X = p.Position.X.Scale,
+			Y = p.Position.Y.Scale,
+			Speed = rng:NextNumber(0.05, 0.14),
+			Phase = rng:NextNumber(0, math.pi * 2),
+		})
+	end
+
+	task.spawn(function()
+		while frame.Parent and snow.Parent do
+			local t = os.clock()
+			for _, fl in ipairs(flakes) do
+				fl.Y += fl.Speed * 0.03
+				if fl.Y > 1.06 then
+					fl.Y = -0.05
+					fl.X = math.random()
+				end
+				fl.Obj.Position = UDim2.fromScale(fl.X + math.sin(t * 1.4 + fl.Phase) * 0.012, fl.Y)
+			end
+			task.wait(0.03)
+		end
+	end)
+end
+
 function CaptchaModule.Run(opts)
 	opts = opts or {}
 	local screenGui = opts.ScreenGui
@@ -81,79 +161,84 @@ function CaptchaModule.Run(opts)
 		return (LocalePack[lang] and LocalePack[lang][k]) or LocalePack.en[k] or k
 	end
 
-	local charset = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-	local rng = Random.new(os.time())
-	local captchaData = {}
-	for i = 1, 500 do
-		local cChars, kChars = {}, { "ONYX_" }
-		for _ = 1, 6 do
-			table.insert(cChars, string.sub(charset, rng:NextInteger(1, #charset), rng:NextInteger(1, #charset)))
-			table.insert(kChars, string.sub(charset, rng:NextInteger(1, #charset), rng:NextInteger(1, #charset)))
-		end
-		captchaData[table.concat(cChars)] = table.concat(kChars) .. "_" .. i
+	local charset = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	local rng = Random.new(os.clock() * 100000 % 2147483647 + (LocalPlayer and LocalPlayer.UserId or 0))
+	local cChars, kChars = {}, { "ONYX_" }
+	for _ = 1, 6 do
+		table.insert(cChars, string.sub(charset, rng:NextInteger(1, #charset), rng:NextInteger(1, #charset)))
+		table.insert(kChars, string.sub(charset, rng:NextInteger(1, #charset), rng:NextInteger(1, #charset)))
 	end
 
-	local currentCap, currentKey = next(captchaData)
-	currentCap = currentCap or "ONYX12"
-	currentKey = currentKey or "ONYX_DEMO_1"
+	local currentCap = table.concat(cChars)
+	local currentKey = table.concat(kChars)
 	local winter = type(isWinter) == "function" and isWinter() or false
 
 	local CaptchaFrame = Instance.new("Frame")
-	CaptchaFrame.Size = UDim2.new(0, 320, 0, 220)
-	CaptchaFrame.Position = UDim2.new(0.5, -160, 0.5, -110)
-	CaptchaFrame.BackgroundColor3 = winter and Color3.fromRGB(28, 49, 73) or Color3.fromRGB(12, 12, 12)
+	CaptchaFrame.Size = UDim2.new(0, 360, 0, 244)
+	CaptchaFrame.Position = UDim2.new(0.5, -180, 0.5, -122)
+	CaptchaFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
 	CaptchaFrame.BorderSizePixel = 0
 	CaptchaFrame.ZIndex = 10
 	CaptchaFrame.Parent = screenGui
-	Instance.new("UICorner", CaptchaFrame).CornerRadius = UDim.new(0, 12)
+	Instance.new("UICorner", CaptchaFrame).CornerRadius = UDim.new(0, 14)
 
 	local CapTitle = Instance.new("TextLabel")
-	CapTitle.Size = UDim2.new(1, 0, 0, 40)
+	CapTitle.Size = UDim2.new(1, -24, 0, 38)
+	CapTitle.Position = UDim2.new(0, 12, 0, 10)
 	CapTitle.Text = winter and T("winter_cap_title") or T("cap_title")
-	CapTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+	CapTitle.TextColor3 = Color3.fromRGB(240, 250, 255)
 	CapTitle.Font = Enum.Font.GothamBold
-	CapTitle.TextSize = 14
+	CapTitle.TextSize = 15
 	CapTitle.BackgroundTransparency = 1
+	CapTitle.ZIndex = 14
 	CapTitle.Parent = CaptchaFrame
 
 	local DisplayCap = Instance.new("TextLabel")
-	DisplayCap.Size = UDim2.new(1, 0, 0, 40)
-	DisplayCap.Position = UDim2.new(0, 0, 0, 40)
+	DisplayCap.Size = UDim2.new(1, -24, 0, 40)
+	DisplayCap.Position = UDim2.new(0, 12, 0, 48)
 	DisplayCap.Text = T("captcha_prefix") .. currentCap
-	DisplayCap.TextColor3 = Color3.fromRGB(0, 255, 180)
+	DisplayCap.TextColor3 = winter and Color3.fromRGB(175, 235, 255) or Color3.fromRGB(0, 255, 180)
 	DisplayCap.Font = Enum.Font.Code
-	DisplayCap.TextSize = 22
+	DisplayCap.TextSize = 24
 	DisplayCap.BackgroundTransparency = 1
+	DisplayCap.ZIndex = 14
 	DisplayCap.Parent = CaptchaFrame
 
 	local function makeBox(placeholder, y)
 		local box = Instance.new("TextBox")
-		box.Size = UDim2.new(0, 260, 0, 35)
-		box.Position = UDim2.new(0.5, -130, 0, y)
-		box.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+		box.Size = UDim2.new(1, -48, 0, 40)
+		box.Position = UDim2.new(0, 24, 0, y)
+		box.BackgroundColor3 = winter and Color3.fromRGB(235, 246, 255) or Color3.fromRGB(20, 20, 20)
 		box.PlaceholderText = placeholder
+		box.PlaceholderColor3 = winter and Color3.fromRGB(115, 142, 170) or Color3.fromRGB(140, 140, 140)
 		box.Text = ""
 		box.ClearTextOnFocus = false
-		box.TextColor3 = Color3.fromRGB(255, 255, 255)
-		box.Font = Enum.Font.GothamMedium
-		box.TextSize = 14
+		box.TextColor3 = winter and Color3.fromRGB(18, 40, 68) or Color3.fromRGB(255, 255, 255)
+		box.Font = Enum.Font.GothamBold
+		box.TextSize = 15
+		box.ZIndex = 14
 		box.Parent = CaptchaFrame
-		Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
+		Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
 		return box
 	end
 
-	local Input1 = makeBox(T("enter_captcha"), 90)
-	local Input2 = makeBox(T("paste_key"), 135)
+	local Input1 = makeBox(T("enter_captcha"), 100)
+	local Input2 = makeBox(T("paste_key"), 148)
 
 	local Status = Instance.new("TextLabel")
-	Status.Size = UDim2.new(1, 0, 0, 20)
-	Status.Position = UDim2.new(0, 0, 0, 180)
+	Status.Size = UDim2.new(1, -24, 0, 24)
+	Status.Position = UDim2.new(0, 12, 0, 198)
 	Status.Text = T("verify_prompt")
-	Status.TextColor3 = Color3.fromRGB(200, 220, 235)
+	Status.TextColor3 = Color3.fromRGB(185, 212, 235)
 	Status.BackgroundTransparency = 1
 	Status.Font = Enum.Font.Gotham
-	Status.TextSize = 11
+	Status.TextSize = 12
+	Status.ZIndex = 14
 	Status.Parent = CaptchaFrame
+
+	if winter then
+		applyWinterFrameStyle(CaptchaFrame, 28)
+	end
 
 	local WelcomeFrame = Instance.new("CanvasGroup")
 	WelcomeFrame.Size = UDim2.new(0, 320, 0, 160)
@@ -161,18 +246,19 @@ function CaptchaModule.Run(opts)
 	WelcomeFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
 	WelcomeFrame.GroupTransparency = 1
 	WelcomeFrame.Visible = false
-	WelcomeFrame.ZIndex = 10
+	WelcomeFrame.ZIndex = 15
 	WelcomeFrame.Parent = screenGui
 	Instance.new("UICorner", WelcomeFrame).CornerRadius = UDim.new(0, 15)
 
 	local WelText = Instance.new("TextLabel")
 	WelText.Size = UDim2.new(1, -20, 0, 30)
 	WelText.Position = UDim2.new(0, 10, 0, 28)
-	WelText.Text = T("welcome") .. LocalPlayer.DisplayName
+	WelText.Text = T("welcome") .. (LocalPlayer and LocalPlayer.DisplayName or "Player")
 	WelText.TextColor3 = Color3.fromRGB(255, 255, 255)
 	WelText.Font = Enum.Font.GothamBold
 	WelText.TextSize = 18
 	WelText.BackgroundTransparency = 1
+	WelText.ZIndex = 16
 	WelText.Parent = WelcomeFrame
 
 	local StatusText = Instance.new("TextLabel")
@@ -183,6 +269,7 @@ function CaptchaModule.Run(opts)
 	StatusText.Font = Enum.Font.Gotham
 	StatusText.TextSize = 13
 	StatusText.BackgroundTransparency = 1
+	StatusText.ZIndex = 16
 	StatusText.Parent = WelcomeFrame
 
 	local BarBack = Instance.new("Frame")
@@ -190,13 +277,19 @@ function CaptchaModule.Run(opts)
 	BarBack.Position = UDim2.new(0, 20, 1, -30)
 	BarBack.BackgroundColor3 = Color3.fromRGB(45, 65, 85)
 	BarBack.BorderSizePixel = 0
+	BarBack.ZIndex = 16
 	BarBack.Parent = WelcomeFrame
 
 	local BarFill = Instance.new("Frame")
 	BarFill.Size = UDim2.new(0, 0, 1, 0)
 	BarFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	BarFill.BorderSizePixel = 0
+	BarFill.ZIndex = 17
 	BarFill.Parent = BarBack
+
+	if winter then
+		applyWinterFrameStyle(WelcomeFrame, 16)
+	end
 
 	local busy, copied = false, false
 
@@ -219,7 +312,7 @@ function CaptchaModule.Run(opts)
 	end
 
 	Input1:GetPropertyChangedSignal("Text"):Connect(function()
-		if Input1.Text == currentCap and not copied then
+		if trimUpper(Input1.Text) == currentCap and not copied then
 			copied = true
 			safeClipboard(currentKey)
 			Status.Text = T("key_copied")
@@ -228,7 +321,7 @@ function CaptchaModule.Run(opts)
 	end)
 
 	Input2:GetPropertyChangedSignal("Text"):Connect(function()
-		if Input2.Text == currentKey then
+		if trimUpper(Input2.Text) == currentKey then
 			Status.Text = T("success")
 			Status.TextColor3 = Color3.fromRGB(120, 255, 180)
 			task.delay(0.2, finish)
