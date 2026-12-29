@@ -80,7 +80,7 @@ local function generateCaptcha()
 		local idx = rng:NextInteger(1, #charset)
 		chars[i] = string.sub(charset, idx, idx)
 	end
-	local code = table.concat(chars)
+	local code = string.sub(table.concat(chars), 1, 6)
 	return code, "ONYX_" .. code
 end
 
